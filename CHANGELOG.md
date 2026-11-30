@@ -5,6 +5,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+
+- Preferences > Services & Ports: every service can be ticked. Ticking one that is not installed (Nginx, PostgreSQL, MongoDB, Redis, Memcached) downloads it from its official source on OK, with progress, and it then appears in the main window. Ticking Nginx next to Apache moves Nginx to port 8080; two ticked services on the same port are refused with a clear message.
+- Preferences > General: *Change...* buttons for Document Root and Data Directory. Changing the MySQL data directory now takes effect right away (MySQL restarts) and can copy the current databases into an empty folder (the old folder stays as a backup).
+
 ## [1.1.2] - 2026-11-27
 
 ### Added

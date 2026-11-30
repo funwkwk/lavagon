@@ -87,6 +87,7 @@ Apache / Nginx · PHP 5.6 – 8.6 · MySQL / MariaDB · PostgreSQL · Redis · M
 | PHP (Thread Safe, x64) | [windows.php.net](https://windows.php.net/download/) `releases.json` | newest branch with at least two bug-fix releases (SHA-256 verified) |
 | MySQL (ZIP archive) | [cdn.mysql.com](https://dev.mysql.com/downloads/mysql/) | newest 8.4 LTS |
 | Mailpit | [axllent/mailpit](https://github.com/axllent/mailpit/releases/latest) | latest release |
+| Nginx, PostgreSQL, MongoDB, Redis, Memcached | nginx.org, EDB binaries, downloads.mongodb.org, tporadowski/redis, jefyt/memcached-windows | downloaded when you tick them in *Preferences > Services & Ports* (newest stable / LTS-style release) |
 | Visual C++ 2015-2026 runtime (x64) | [Microsoft](https://aka.ms/vc14/vc_redist.x64.exe) | installed or updated only when older than the current one (one UAC prompt) |
 
 The setup runs again automatically whenever `bin\` has no usable service (and from the welcome screen's *Download missing components* link). If a download fails, click *Retry*; details are in `logs\lavagon.log`.

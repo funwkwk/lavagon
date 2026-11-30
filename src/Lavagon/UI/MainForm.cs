@@ -629,8 +629,63 @@ namespace Lavagon.UI
                 {
                     RebuildRows();
                     if (f.WebConfigChanged) RestartWebServers();
+                    if (f.NewDataDir != null) ChangeMySqlDataDir(f.NewDataDir);
+                    if (f.ToDownload.Count > 0) InstallServices(f.ToDownload);
                 }
             }
+        }
+
+        /// <summary>Downloads services that were ticked in Preferences but are not in bin\ yet; they then show up as rows.</summary>
+        public void InstallServices(IList<string> tools)
+        {
+            using (var dlg = new InstallDialog(tools)) dlg.ShowDialog(this);
+            RebuildRows();
+            _componentSignature = ComponentSignature();
+        }
+
+        /// <summary>
+        /// Switches MySQL to another data directory. An empty target can receive a copy of the current
+        /// databases (the old folder stays as a backup); a folder that already holds data is used as is.
+        /// MySQL is restarted when it was running.
+        /// </summary>
+        public void ChangeMySqlDataDir(string newDir)
+        {
+            var mysql = App.MySql;
+            var oldDir = mysql.DataDir;
+            bool Has(string d) => Directory.Exists(d) && Directory.EnumerateFileSystemEntries(d).Any();
+            bool copy = false;
+            if (Has(oldDir) && !Has(newDir))
+            {
+                var answer = MessageBox.Show(this,
+                    $"Copy your current databases to the new folder?\n\n{newDir}\n\n" +
+                    "Yes: copy them (the old folder stays as a backup).\nNo: start with an empty data directory.\nCancel: keep the current data directory.",
+                    Program.Name, MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
+                if (answer == DialogResult.Cancel) return;
+                copy = answer == DialogResult.Yes;
+            }
+
+            bool wasRunning = mysql.IsRunning;
+            RunAsync(copy ? $"Copying databases..." : "Switching data directory...", () =>
+            {
+                if (wasRunning) mysql.Stop();
+                try
+                {
+                    if (copy) CopyDirectory(oldDir, newDir);
+                    mysql.DataDir = newDir;
+                }
+                finally
+                {
+                    if (wasRunning) mysql.Start(); // with the new directory, or the old one if the copy failed
+                }
+                Log.Info($"MySQL data directory: {oldDir} -> {newDir}" + (copy ? " (copied)" : ""));
+            }, () => Notify($"{mysql.Title} now uses {mysql.DataDir}"));
+        }
+
+        private static void CopyDirectory(string from, string to)
+        {
+            Directory.CreateDirectory(to);
+            foreach (var f in Directory.GetFiles(from)) File.Copy(f, Path.Combine(to, Path.GetFileName(f)), true);
+            foreach (var d in Directory.GetDirectories(from)) CopyDirectory(d, Path.Combine(to, Path.GetFileName(d)));
         }
 
         protected override void Dispose(bool disposing)
