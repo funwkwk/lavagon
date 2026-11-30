@@ -65,7 +65,42 @@ namespace Lavagon.Core
             ["php"] = "php.exe",
             ["mysql"] = @"bin\mysqld.exe|bin\mariadbd.exe",
             ["mailpit"] = "mailpit.exe",
+            ["nginx"] = "nginx.exe",
+            ["postgresql"] = @"bin\postgres.exe|pgsql\bin\postgres.exe",
+            ["mongodb"] = @"bin\mongod.exe|mongod.exe",
+            ["redis"] = @"redis-server.exe|bin\redis-server.exe",
+            ["memcached"] = @"memcached.exe|bin\memcached.exe",
         };
+
+        /// <summary>Tools Lavagon can download by itself (key = bin\ folder), with display titles.</summary>
+        public static readonly IReadOnlyDictionary<string, string> Downloadable = new Dictionary<string, string>
+        {
+            ["apache"] = "Apache", ["php"] = "PHP", ["mysql"] = "MySQL", ["mailpit"] = "Mailpit", ["nginx"] = "Nginx",
+            ["postgresql"] = "PostgreSQL", ["mongodb"] = "MongoDB", ["redis"] = "Redis", ["memcached"] = "Memcached",
+        };
+
+        /// <summary>Steps that download the given tools (those already installed are left out).</summary>
+        public static List<Item> PlanFor(IEnumerable<string> tools)
+        {
+            var resolvers = new Dictionary<string, Func<CancellationToken, Task<Download>>>
+            {
+                ["apache"] = ResolveApache, ["php"] = ResolvePhp, ["mysql"] = ResolveMySql, ["mailpit"] = ResolveMailpit,
+                ["nginx"] = ResolveNginx, ["postgresql"] = ResolvePostgreSql, ["mongodb"] = ResolveMongoDb,
+                ["redis"] = ct => ResolveGitHub("tporadowski/redis", @"^Redis-x64-[\d.]+\.zip$", ct),
+                ["memcached"] = ct => ResolveGitHub("jefyt/memcached-windows", @"^memcached-[\d.]+-win64-mingw\.zip$", ct),
+            };
+            var items = new List<Item>();
+            foreach (var tool in tools.Distinct())
+            {
+                if (!resolvers.TryGetValue(tool, out var resolve) || IsInstalled(tool)) continue;
+                var t = tool;
+                items.Add(new Item { Key = t, Title = Downloadable[t], Run = (i, ct) => Install(i, t, resolve, ct) });
+            }
+            // These are Visual C++ builds too; only install the runtime here if it is missing altogether.
+            if (items.Count > 0 && InstalledVcRuntime() == null)
+                items.Add(new Item { Key = "vcredist", Title = "Visual C++ runtime", Run = InstallVcRuntime });
+            return items;
+        }
 
         private static readonly string[] Core = { "apache", "php", "mysql" };
 
@@ -227,6 +262,67 @@ namespace Lavagon.Core
                 Url = "https://github.com/axllent/mailpit/releases/latest/download/mailpit-windows-amd64.zip",
                 Folder = "mailpit-" + version,
             };
+        }
+
+        /// <summary>nginx.org: the newest stable branch (even minor number, e.g. 1.30.x) Windows zip.</summary>
+        private static async Task<Download> ResolveNginx(CancellationToken ct)
+        {
+            const string page = "https://nginx.org/en/download.html";
+            var html = await GetString(page, ct);
+            var all = Regex.Matches(html, @"/download/nginx-(\d+)\.(\d+)\.(\d+)\.zip")
+                .Cast<Match>()
+                .Select(m => new System.Version(int.Parse(m.Groups[1].Value), int.Parse(m.Groups[2].Value), int.Parse(m.Groups[3].Value)))
+                .Distinct().ToList();
+            var pick = all.Where(v => v.Minor % 2 == 0).OrderByDescending(v => v).Concat(all.OrderByDescending(v => v)).FirstOrDefault();
+            if (pick == null) throw new LavagonException("no Nginx Windows zip found on " + page);
+            return new Download { Url = $"https://nginx.org/download/nginx-{pick}.zip", Folder = "nginx-" + pick };
+        }
+
+        /// <summary>
+        /// PostgreSQL: the newest supported major release that has had a couple of minor releases
+        /// (postgresql.org versions.json), as EDB's official "binaries" zip.
+        /// </summary>
+        private static async Task<Download> ResolvePostgreSql(CancellationToken ct)
+        {
+            var list = new JavaScriptSerializer().Deserialize<List<Dictionary<string, object>>>(await GetString("https://www.postgresql.org/versions.json", ct));
+            var supported = list
+                .Where(v => v.TryGetValue("supported", out var s) && s is bool b && b)
+                .Select(v => (Major: Convert.ToInt32(v["major"]), Minor: Convert.ToInt32(v["latestMinor"])))
+                .OrderByDescending(v => v.Major).ToList();
+            foreach (var v in supported.Where(v => v.Minor >= 2).Concat(supported))
+            {
+                var url = $"https://get.enterprisedb.com/postgresql/postgresql-{v.Major}.{v.Minor}-1-windows-x64-binaries.zip";
+                if (await Exists(url, ct)) return new Download { Url = url, Folder = $"postgresql-{v.Major}.{v.Minor}" };
+            }
+            throw new LavagonException("no PostgreSQL Windows binaries found on get.enterprisedb.com");
+        }
+
+        /// <summary>MongoDB Community: the newest annual release (x.0.y) from downloads.mongodb.org/current.json.</summary>
+        private static async Task<Download> ResolveMongoDb(CancellationToken ct)
+        {
+            var json = new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.Deserialize<Dictionary<string, object>>(await GetString("https://downloads.mongodb.org/current.json", ct));
+            var versions = ((System.Collections.IEnumerable)json["versions"]).Cast<object>().OfType<Dictionary<string, object>>().ToList();
+            foreach (var v in versions.Where(v => Regex.IsMatch(v["version"] as string ?? "", @"^\d+\.0\.\d+$")).Concat(versions))
+            {
+                if (v.TryGetValue("production_release", out var p) && p is bool prod && !prod) continue;
+                var dl = ((System.Collections.IEnumerable)v["downloads"]).Cast<object>().OfType<Dictionary<string, object>>()
+                    .FirstOrDefault(d => d.TryGetValue("target", out var t) && (t as string) == "windows" && d.TryGetValue("arch", out var a) && (a as string) == "x86_64" && d.ContainsKey("archive"));
+                if (dl == null) continue;
+                var url = ((Dictionary<string, object>)dl["archive"])["url"] as string;
+                if (url != null && url.EndsWith(".zip")) return new Download { Url = url, Folder = "mongodb-" + v["version"] };
+            }
+            throw new LavagonException("no MongoDB Windows zip found on downloads.mongodb.org");
+        }
+
+        /// <summary>The asset of the latest GitHub release whose name matches; the folder is named after the zip.</summary>
+        private static async Task<Download> ResolveGitHub(string repo, string assetPattern, CancellationToken ct)
+        {
+            var json = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(await GetString($"https://api.github.com/repos/{repo}/releases/latest", ct));
+            var asset = ((System.Collections.IEnumerable)json["assets"]).Cast<object>().OfType<Dictionary<string, object>>()
+                .FirstOrDefault(a => Regex.IsMatch(a["name"] as string ?? "", assetPattern, RegexOptions.IgnoreCase));
+            if (asset == null) throw new LavagonException($"no Windows zip in the latest release of github.com/{repo}");
+            var name = (string)asset["name"];
+            return new Download { Url = (string)asset["browser_download_url"], Folder = Path.GetFileNameWithoutExtension(name).ToLowerInvariant() };
         }
 
         // ---- Download + extract -------------------------------------------------------------

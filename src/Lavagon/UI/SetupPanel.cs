@@ -33,6 +33,9 @@ namespace Lavagon.UI
             "This happens only once and takes a few minutes, depending on your connection.";
 
         private bool _idle;
+        private Func<List<Components.Item>> _plan = Components.Plan;
+        private string _introText = IntroText, _runTitle = "Setting up Lavagon", _readyTitle = "Lavagon is ready",
+                       _waitText = "Your services appear here as soon as everything is ready.";
 
         public bool Running { get; private set; }
 
@@ -55,15 +58,20 @@ namespace Lavagon.UI
             };
             _footer = new Label { AutoSize = true, ForeColor = Theme.MutedText, UseMnemonic = false };
             _retry = new TextLink { Text = "Retry", ForeColor = Theme.Link, Visible = false };
-            _retry.Click += (o, e) => Start();
+            _retry.Click += (o, e) => Start(_plan, _introText, _runTitle, _readyTitle, _waitText);
             Controls.AddRange(new Control[] { _title, _intro, _footer, _retry });
         }
 
-        /// <summary>Downloads whatever is missing. Does nothing while a run is in progress.</summary>
-        public void Start()
+        /// <summary>Downloads whatever is missing (Apache, PHP, MySQL, Mailpit). Does nothing while a run is in progress.</summary>
+        public void Start() => Start(Components.Plan, IntroText, "Setting up Lavagon", "Lavagon is ready",
+            "Your services appear here as soon as everything is ready.");
+
+        /// <summary>Downloads the steps <paramref name="plan"/> returns (called again on Retry).</summary>
+        public void Start(Func<List<Components.Item>> plan, string intro, string runTitle, string readyTitle, string waitText)
         {
             if (Running) return;
-            var items = Components.Plan();
+            _plan = plan; _introText = intro; _runTitle = runTitle; _readyTitle = readyTitle; _waitText = waitText;
+            var items = _plan();
             if (items.Count == 0)
             {
                 Components.MarkDone();
@@ -74,11 +82,11 @@ namespace Lavagon.UI
             Running = true;
             _idle = false;
             BuildRows(items);
-            _intro.Text = IntroText;
+            _intro.Text = _introText;
             _retry.Text = "Retry";
             _retry.Visible = false;
             _footer.ForeColor = Theme.MutedText;
-            _footer.Text = "Your services appear here as soon as everything is ready.";
+            _footer.Text = _waitText;
             UpdateView();
 
             _cts = new CancellationTokenSource();
@@ -113,6 +121,7 @@ namespace Lavagon.UI
             _intro.Text = "Turn services on in Menu > Preferences > Services & Ports" +
                           (missing ? ",\nor let Lavagon download the missing ones (Apache, PHP, MySQL, Mailpit)." : ".");
             _footer.Text = "";
+            _plan = Components.Plan; _introText = IntroText; _runTitle = "Setting up Lavagon"; _readyTitle = "Lavagon is ready";
             _retry.Text = "Download missing components";
             _retry.Visible = missing;
             UpdateView();
@@ -173,7 +182,7 @@ namespace Lavagon.UI
                 r.Bar.Value = i.Progress;
             }
             bool done = !Running && _rows.All(r => r.Item.Optional || r.Item.State != Components.State.Failed);
-            _title.Text = _idle ? "No services enabled" : Running ? "Setting up Lavagon" : done ? "Lavagon is ready" : "Setup is not complete";
+            _title.Text = _idle ? "No services enabled" : Running ? _runTitle : done ? _readyTitle : "Setup is not complete";
             PerformLayout();
             Invalidate();
         }
