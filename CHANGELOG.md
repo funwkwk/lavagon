@@ -5,6 +5,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-11-30
+
 ### Added
 
 - Web button: a Lavagon start page at http://localhost/ (logo, web server, PHP, document root, every project as a link to its own hostname with a WordPress badge, phpinfo and Mailpit links). It replaces Laragon's start page, which is kept as `index.laragon.php`; a start page of your own is never touched.
@@ -76,7 +78,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Preferences: run at startup, run minimized, start all automatically, document root, data directory, hostname format, ports.
 - GitHub Actions build and release workflows.
 
-[Unreleased]: https://github.com/funwkwk/lavagon/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/funwkwk/lavagon/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/funwkwk/lavagon/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/funwkwk/lavagon/compare/v1.1.2...v1.2.0
 [1.1.2]: https://github.com/funwkwk/lavagon/compare/v1.1.1...v1.1.2
 [1.1.1]: https://github.com/funwkwk/lavagon/compare/v1.1.0...v1.1.1
