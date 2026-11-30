@@ -596,28 +596,29 @@ namespace Lavagon.UI
 
         private void OpenWeb()
         {
+            StartPage.Ensure();
             int port = WebPort;
             Proc.OpenUrl("http://localhost" + (port == 80 ? "" : ":" + port) + "/");
         }
 
+        /// <summary>
+        /// HeidiSQL with the Lavagon.MySQL session, connected and showing the databases. HeidiSQL is
+        /// downloaded the first time, and MySQL is started first when it is not running.
+        /// </summary>
         public void OpenDatabase()
         {
-            var heidi = Path.Combine(AppPaths.Bin, "heidisql", "heidisql.exe");
-            if (File.Exists(heidi))
+            var mysql = App.MySql;
+            if (!mysql.Installed) throw new LavagonException("MySQL is not installed. Tick it in Menu > Preferences > Services & Ports.");
+            if (!HeidiSql.Installed)
             {
-                var pwd = App.MySql.RootPassword;
-                var args = $"-h=127.0.0.1 -u=root -P={App.MySql.TcpPort}" + (pwd.Length > 0 ? $" -p=\"{pwd}\"" : "");
-                Proc.Shell(heidi, args);
-                return;
+                InstallServices(new[] { "heidisql" });
+                if (!HeidiSql.Installed) return; // cancelled or failed: the dialog said why
             }
-            var adminer = Path.Combine(AppPaths.Etc, "apps", "adminer");
-            if (Directory.Exists(adminer))
+            if (mysql.IsRunning) { HeidiSql.Open(mysql.TcpPort, mysql.RootPassword); return; }
+            RunAsync($"Starting {mysql.Title}...", mysql.Start, () =>
             {
-                int port = WebPort;
-                Proc.OpenUrl("http://localhost" + (port == 80 ? "" : ":" + port) + "/adminer/");
-                return;
-            }
-            throw new LavagonException("No database tool found.\n\nPut HeidiSQL into bin\\heidisql\\ or Adminer (index.php) into etc\\apps\\adminer\\.");
+                if (mysql.IsRunning) Safe(() => HeidiSql.Open(mysql.TcpPort, mysql.RootPassword));
+            });
         }
 
         public void ShowPreferences()

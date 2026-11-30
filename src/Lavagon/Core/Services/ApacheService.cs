@@ -61,6 +61,7 @@ namespace Lavagon.Core.Services
             if (SslEnabled) Certificates.EnsureFor("localhost");
             WriteIfChanged(Path.Combine(EtcDir, "php.conf"), PhpConf());
             WriteDefaultSite();
+            StartPage.Ensure();
             VirtualHosts.SyncApache();
             WriteIfChanged(ConfFile, HttpdConf());
 

@@ -36,6 +36,7 @@ namespace Lavagon.Core.Services
                 File.WriteAllText(CustomConf, "# Your own http{} level Nginx directives. Lavagon never overwrites this file.\r\n");
 
             VirtualHosts.SyncNginx();
+            StartPage.Ensure();
             WriteIfChanged(ConfFile, NginxConf());
 
             var test = Proc.Run(ExePath, $"-t -p \"{AppPaths.Fwd(Prefix)}/\" -c \"{AppPaths.Fwd(ConfFile)}\"", Dir, 30000);
