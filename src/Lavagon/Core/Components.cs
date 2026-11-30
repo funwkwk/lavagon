@@ -70,13 +70,14 @@ namespace Lavagon.Core
             ["mongodb"] = @"bin\mongod.exe|mongod.exe",
             ["redis"] = @"redis-server.exe|bin\redis-server.exe",
             ["memcached"] = @"memcached.exe|bin\memcached.exe",
+            ["heidisql"] = "heidisql.exe",
         };
 
         /// <summary>Tools Lavagon can download by itself (key = bin\ folder), with display titles.</summary>
         public static readonly IReadOnlyDictionary<string, string> Downloadable = new Dictionary<string, string>
         {
             ["apache"] = "Apache", ["php"] = "PHP", ["mysql"] = "MySQL", ["mailpit"] = "Mailpit", ["nginx"] = "Nginx",
-            ["postgresql"] = "PostgreSQL", ["mongodb"] = "MongoDB", ["redis"] = "Redis", ["memcached"] = "Memcached",
+            ["postgresql"] = "PostgreSQL", ["mongodb"] = "MongoDB", ["redis"] = "Redis", ["memcached"] = "Memcached", ["heidisql"] = "HeidiSQL",
         };
 
         /// <summary>Steps that download the given tools (those already installed are left out).</summary>
@@ -92,7 +93,13 @@ namespace Lavagon.Core
             var items = new List<Item>();
             foreach (var tool in tools.Distinct())
             {
-                if (!resolvers.TryGetValue(tool, out var resolve) || IsInstalled(tool)) continue;
+                if (IsInstalled(tool)) continue;
+                if (tool == "heidisql")
+                {
+                    items.Add(new Item { Key = tool, Title = Downloadable[tool], Run = InstallHeidiSql });
+                    continue;
+                }
+                if (!resolvers.TryGetValue(tool, out var resolve)) continue;
                 var t = tool;
                 items.Add(new Item { Key = t, Title = Downloadable[t], Run = (i, ct) => Install(i, t, resolve, ct) });
             }
@@ -105,7 +112,47 @@ namespace Lavagon.Core
         private static readonly string[] Core = { "apache", "php", "mysql" };
 
         public static bool IsInstalled(string tool) =>
-            Versions.List(tool).Any(v => HasMarker(Path.Combine(AppPaths.Bin, tool, v), tool));
+            tool == "heidisql"
+                ? File.Exists(HeidiSqlExe)
+                : Versions.List(tool).Any(v => HasMarker(Path.Combine(AppPaths.Bin, tool, v), tool));
+
+        /// <summary>HeidiSQL lives unversioned in bin\heidisql\ (its settings file stays there too).</summary>
+        public static string HeidiSqlExe => Path.Combine(AppPaths.Bin, "heidisql", "heidisql.exe");
+
+        /// <summary>
+        /// HeidiSQL portable (official GitHub release) into bin\heidisql. Files are copied over an existing
+        /// folder, so its portable_settings.txt (saved sessions) is kept.
+        /// </summary>
+        private static async Task InstallHeidiSql(Item item, CancellationToken ct)
+        {
+            var d = await ResolveGitHub("HeidiSQL/HeidiSQL", @"^HeidiSQL_[\d.]+_64_Portable\.zip$", ct);
+            var label = Versions.Parse(d.Folder);
+            var zip = Path.Combine(DownloadDir, Path.GetFileName(new Uri(d.Url).AbsolutePath));
+            var staged = Path.Combine(AppPaths.Tmp, "heidisql-" + Guid.NewGuid().ToString("N").Substring(0, 8));
+            await DownloadFile(d.Url, zip, item, label, ct);
+            try
+            {
+                item.Status = $"Extracting {label}...";
+                item.Progress = -1;
+                Extract(zip, "heidisql", staged, item, label);
+                var target = Path.Combine(AppPaths.Bin, "heidisql");
+                foreach (var file in Directory.GetFiles(staged, "*", SearchOption.AllDirectories))
+                {
+                    var rel = file.Substring(staged.Length + 1);
+                    var dest = Path.Combine(target, rel);
+                    if (rel.Equals("portable_settings.txt", StringComparison.OrdinalIgnoreCase) && File.Exists(dest)) continue;
+                    Directory.CreateDirectory(Path.GetDirectoryName(dest));
+                    File.Copy(file, dest, true);
+                }
+            }
+            finally
+            {
+                TryDelete(zip);
+                if (Directory.Exists(staged)) TryDeleteDir(staged);
+            }
+            item.Status = "✓ " + label;
+            Log.Info("Installed HeidiSQL " + label);
+        }
 
         private static bool HasMarker(string dir, string tool) =>
             Marker[tool].Split('|').Any(m => File.Exists(Path.Combine(dir, m)));
