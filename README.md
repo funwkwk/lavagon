@@ -182,7 +182,7 @@ powershell -ExecutionPolicy Bypass -File release.ps1 -Version 1.0.1           # 
 
 ## macOS and Linux
 
-`src/Lavagon.Desktop` is Lavagon for macOS 14+ and Linux (x64 and arm64), with the same window, menu and folder layout. **It is experimental: tested on Debian 13 (x64), not yet on macOS or other Linux distributions.** What is different:
+`src/Lavagon.Desktop` is Lavagon for macOS 14+ and Linux (x64 and arm64), with the same window, menu and folder layout. **It is experimental: tested on Debian 13 (x64) and macOS 27 (Apple silicon), not yet on other Linux distributions.** What is different:
 
 | | macOS | Linux |
 | --- | --- | --- |
@@ -193,7 +193,7 @@ powershell -ExecutionPolicy Bypass -File release.ps1 -Version 1.0.1           # 
 
 - Lavagon shows the install command and asks before it installs anything. On Debian and Ubuntu it switches off the system services of the packages it just installed (`systemctl disable --now`), because it runs its own instances as your user, with configuration in `etc/` and data in `data/`.
 - PHP runs through php-fpm for Apache and Nginx. Versions are the ones your package manager offers.
-- The Database button opens the database client in a terminal.
+- The Database button opens [HeidiSQL](https://www.heidisql.com), connected to Lavagon's database server. On Apple silicon with macOS 15 or newer Lavagon offers to download it into `bin/heidisql`; on Linux install its package yourself. Without HeidiSQL (there is no build for Intel Macs or macOS 14) the button opens the database client in a terminal.
 - New versions are announced, but you download and install them yourself.
 
 Install:
@@ -209,7 +209,7 @@ git checkout dev && git pull
 dotnet run --project src/Lavagon.Desktop
 ```
 
-Build the packages (on Windows, macOS or Linux; needs the .NET SDK 10); they are written to `dist/desktop`. On macOS and Linux use PowerShell 7, `pwsh build-desktop.ps1`:
+Build the packages (on Windows, macOS or Linux; needs the .NET SDK 10); they are written to `dist/desktop`. Build the macOS packages on a Mac: only macOS can sign `Lavagon.app`, and an unsigned download is reported as damaged. On macOS and Linux use PowerShell 7, `pwsh build-desktop.ps1`:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File build-desktop.ps1

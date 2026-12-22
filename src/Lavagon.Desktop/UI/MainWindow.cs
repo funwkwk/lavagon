@@ -74,7 +74,7 @@ namespace Lavagon.UI
                     _update,
                     Make.Link($"[{Core.App.Settings.Profile}]", "Installed versions", () => Safe(() => Dialogs.Show(this, InstalledVersions()))),
                     Make.Link(new TextBlock { Text = "h", TextDecorations = TextDecorations.Underline }, "Edit the hosts file as administrator", () => Safe(HostsFile.EditAsAdmin), Palette.Red),
-                    Make.Link("?", "Help", () => Safe(() => Proc.OpenUrl(Program.HomePage))),
+                    Make.Link(Icons.Create(Icons.Help, 20, Palette.Text), "Help", () => Safe(() => Proc.OpenUrl(Program.HomePage))),
                     Make.Link(Icons.Create(Icons.Gear, 20, Palette.Text), "Preferences", () => Safe(ShowPreferences)),
                 },
             };
@@ -91,7 +91,7 @@ namespace Lavagon.UI
                 {
                     _startAll,
                     BottomButton("Web", Icons.Globe, "Start page", OpenWeb),
-                    BottomButton("Database", Icons.Database, "Database client in a terminal, logged in as root", () => Safe(OpenDatabase)),
+                    BottomButton("Database", Icons.Database, "Open HeidiSQL, logged in as root", () => Safe(OpenDatabase)),
                     BottomButton("Terminal", Icons.Terminal, "Open a terminal", () => Safe(() => Env.OpenTerminal())),
                     BottomButton("Root", Icons.Folder, "Document Root", () => Safe(() => Proc.Explore(Core.App.Settings.DocumentRoot))),
                 },
@@ -120,7 +120,7 @@ namespace Lavagon.UI
             {
                 Margin = new Thickness(4, 0), Padding = new Thickness(4, 5), HorizontalAlignment = HorizontalAlignment.Stretch,
                 HorizontalContentAlignment = HorizontalAlignment.Center, Background = Palette.ButtonFace, BorderBrush = Palette.ButtonBorder,
-                BorderThickness = new Thickness(1), Content = IconText(icon, text),
+                BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(7), Content = IconText(icon, text),
             };
             ToolTip.SetTip(b, tip);
             b.Click += (s, e) => click();
@@ -130,7 +130,7 @@ namespace Lavagon.UI
         private static StackPanel IconText(string icon, string text) => new StackPanel
         {
             Orientation = Orientation.Horizontal, Spacing = 6,
-            Children = { Icons.Create(icon, 15, icon is Icons.Start or Icons.Stop ? Palette.Accent : Palette.Text), Make.Text(text) },
+            Children = { Icons.Create(icon, 17, icon is Icons.Start or Icons.Stop ? Palette.Accent : Palette.Text), Make.Text(text) },
         };
 
         private void ShowMenu(Control target, PlacementMode placement)
@@ -268,6 +268,7 @@ namespace Lavagon.UI
                 _startAll.Content = _busy > 0 ? Make.Text(label) : IconText(any ? Icons.Stop : Icons.Start, label);
             }
             _startAll.IsEnabled = _busy == 0 && _rows.Count > 0;
+            _startAll.Opacity = _rows.Count > 0 ? 1 : 0.5; // the icon keeps its color when the button is disabled
             Title = $"{Program.Name} v{Program.Version} [{Core.App.Settings.Profile}]{(Php.Installed ? " php-" + Php.Version : "")}  {AppPaths.Root}";
         }
 
@@ -363,8 +364,17 @@ namespace Lavagon.UI
         {
             var mysql = Core.App.MySql;
             if (!mysql.Installed) throw new LavagonException("MySQL is not installed. Tick it in Menu > Preferences > Services & Ports.");
+            bool terminal = HeidiSql.Program == null && !HeidiSql.CanDownload;
+            if (HeidiSql.Program == null && HeidiSql.CanDownload)
+            {
+                var answer = await Dialogs.Show(this, $"HeidiSQL is not installed yet.\n\nDownload HeidiSQL {HeidiSql.Version} ({HeidiSql.Size}) from github.com/HeidiSQL?", "Download", "Use terminal", "Cancel");
+                if (answer is null or "Cancel") return;
+                terminal = answer == "Use terminal";
+                if (!terminal && !await RunAsync("Downloading...", HeidiSql.Download)) return;
+            }
             if (!mysql.IsRunning && !await RunAsync($"Starting {mysql.Title}...", mysql.Start)) return;
-            mysql.OpenClient();
+            if (terminal) mysql.OpenClient();
+            else HeidiSql.Open(mysql.TcpPort, mysql.RootPassword);
         }
 
         public async Task ShowPreferences()

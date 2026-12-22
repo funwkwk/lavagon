@@ -22,6 +22,13 @@ namespace Lavagon.UI
             return new WindowIcon(ms);
         }
 
+        /// <summary>The rhino as a one-color shape; macOS paints it white or black to match the menu bar.</summary>
+        public static WindowIcon MenuBarIcon()
+        {
+            using var s = typeof(Logo).Assembly.GetManifestResourceStream("Lavagon.menubar.png");
+            return new WindowIcon(s);
+        }
+
         private static byte[] Png(int size)
         {
             using var bmp = Render(size);

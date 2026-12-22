@@ -21,6 +21,8 @@ namespace Lavagon.UI
         {
             Name = Program.Name;
             RequestedThemeVariant = ThemeVariant.Light;
+            Resources["ButtonBackgroundDisabled"] = Palette.ButtonFace;
+            Resources["ButtonBorderBrushDisabled"] = Palette.CardBorder;
             Styles.Add(new FluentTheme { Palettes = { [ThemeVariant.Light] = new ColorPaletteResources { Accent = Palette.AccentColor } } });
         }
 
@@ -62,7 +64,8 @@ namespace Lavagon.UI
             menu.Add(new NativeMenuItemSeparator());
             Add("Quit Lavagon", _window.ExitApp);
 
-            var tray = new TrayIcon { Icon = Logo.Icon(64), ToolTipText = Program.Name, Menu = menu, IsVisible = true };
+            var tray = new TrayIcon { Icon = Platform.IsMac ? Logo.MenuBarIcon() : Logo.Icon(64), ToolTipText = Program.Name, Menu = menu, IsVisible = true };
+            MacOSProperties.SetIsTemplateIcon(tray, true);
             tray.Clicked += (s, e) => _window.ShowMain();
             TrayIcon.SetIcons(this, new TrayIcons { tray });
         }

@@ -2,6 +2,7 @@
 // links are written straight into the archives, so macOS and Linux packages can be made on Windows.
 //   dotnet run tools/Pack.cs -- <repository> <published folder> <runtime id> <version> <output folder>
 using System.Buffers.Binary;
+using System.Diagnostics;
 using System.Formats.Tar;
 using System.IO.Compression;
 using System.Security.Cryptography;
@@ -9,19 +10,31 @@ using System.Text;
 
 var (repo, published, rid, version, outDir) = (args[0], args[1], args[2], args[3], args[4]);
 var logo = File.ReadAllBytes(Path.Combine(repo, "src/Lavagon/Resources/lavagon.png"));
-var license = File.ReadAllBytes(Path.Combine(repo, "LICENSE"));
+var license = Encoding.UTF8.GetBytes((File.ReadAllText(Path.Combine(repo, "LICENSE")) + "\n----------\n\n" +
+    File.ReadAllText(Path.Combine(repo, "src/Lavagon.Desktop/THIRD-PARTY.txt"))).Replace("\r\n", "\n"));
 var arch = rid.Split('-')[1];
 
 if (rid.StartsWith("osx-"))
 {
     var name = $"Lavagon-v{version}-macos-{arch}.tar.gz";
-    WriteTarGz(name, tar =>
+    var temp = Directory.CreateTempSubdirectory("lavagon-pack");
+    try
     {
-        AddFolder(tar, published, "Lavagon.app/Contents/MacOS/");
-        AddText(tar, "Lavagon.app/Contents/Info.plist", InfoPlist());
-        AddFile(tar, "Lavagon.app/Contents/Resources/lavagon.icns", Icns());
-        AddFile(tar, "LICENSE", license);
-    });
+        var app = Path.Combine(temp.FullName, "Lavagon.app");
+        var contents = Path.Combine(app, "Contents");
+        Directory.CreateDirectory(Path.Combine(contents, "MacOS"));
+        Directory.CreateDirectory(Path.Combine(contents, "Resources"));
+        foreach (var file in Directory.GetFiles(published)) File.Copy(file, Path.Combine(contents, "MacOS", Path.GetFileName(file)));
+        File.WriteAllText(Path.Combine(contents, "Info.plist"), InfoPlist().Replace("\r\n", "\n"));
+        File.WriteAllBytes(Path.Combine(contents, "Resources", "lavagon.icns"), Icns());
+        Sign(app);
+        WriteTarGz(name, tar =>
+        {
+            AddFolder(tar, app, "Lavagon.app/");
+            AddFile(tar, "LICENSE", license);
+        });
+    }
+    finally { temp.Delete(true); }
 }
 else
 {
@@ -32,6 +45,21 @@ else
         AddFile(tar, "lavagon/LICENSE", license);
     });
     WriteDeb();
+}
+
+// Ad-hoc signature over the whole bundle; without it macOS calls a downloaded app damaged. Only macOS has codesign.
+// Everything in Contents/MacOS must be a Mach-O file (hence PublishSingleFile): codesign keeps the signature of
+// other files in extended attributes, which the tar.gz does not carry.
+void Sign(string app)
+{
+    if (!OperatingSystem.IsMacOS())
+    {
+        Console.WriteLine($"Warning: {rid} is not signed, macOS will call the downloaded app damaged. Build it on a Mac for a valid signature.");
+        return;
+    }
+    using var p = Process.Start("/usr/bin/codesign", ["--force", "--deep", "--preserve-metadata=entitlements", "--sign", "-", app]);
+    p.WaitForExit();
+    if (p.ExitCode != 0) throw new Exception($"codesign failed with exit code {p.ExitCode}");
 }
 
 void WriteTarGz(string name, Action<TarWriter> fill)
@@ -74,7 +102,7 @@ void AddFolder(TarWriter tar, string folder, string prefix)
     foreach (var file in Directory.GetFiles(folder, "*", SearchOption.AllDirectories).Order(StringComparer.Ordinal))
     {
         var relative = Path.GetRelativePath(folder, file).Replace('\\', '/');
-        AddFile(tar, prefix + relative, File.ReadAllBytes(file), executable: relative is "lavagon" or "createdump");
+        AddFile(tar, prefix + relative, File.ReadAllBytes(file), executable: Path.GetFileName(relative) is "lavagon" or "createdump");
     }
 }
 
@@ -99,15 +127,17 @@ string InfoPlist() => $"""
 
     """;
 
-// An .icns is a list of PNG files; macOS scales the 512 px one down for smaller sizes.
+// An .icns is a list of PNG files; macOS scales the 1024 px one down for smaller sizes. The macOS icon has its own
+// white tile: macOS puts icons without one on a gray tile.
 byte[] Icns()
 {
-    var data = new byte[16 + logo.Length];
+    var icon = File.ReadAllBytes(Path.Combine(repo, "src/Lavagon.Desktop/Resources/lavagon-macos.png"));
+    var data = new byte[16 + icon.Length];
     Encoding.ASCII.GetBytes("icns", data);
     BinaryPrimitives.WriteInt32BigEndian(data.AsSpan(4), data.Length);
-    Encoding.ASCII.GetBytes("ic09", data.AsSpan(8));
-    BinaryPrimitives.WriteInt32BigEndian(data.AsSpan(12), 8 + logo.Length);
-    logo.CopyTo(data, 16);
+    Encoding.ASCII.GetBytes("ic10", data.AsSpan(8));
+    BinaryPrimitives.WriteInt32BigEndian(data.AsSpan(12), 8 + icon.Length);
+    icon.CopyTo(data, 16);
     return data;
 }
 

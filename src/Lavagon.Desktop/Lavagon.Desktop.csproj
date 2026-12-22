@@ -21,10 +21,13 @@
     <InvariantGlobalization>true</InvariantGlobalization>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <DebugType>embedded</DebugType>
+    <!-- codesign can only sign the .app in a way that survives packing when no loose .dll or .json files are in it (tools/Pack.cs). -->
+    <PublishSingleFile Condition="$(RuntimeIdentifier.StartsWith('osx-'))">true</PublishSingleFile>
   </PropertyGroup>
 
   <ItemGroup>
     <EmbeddedResource Include="../Lavagon/Resources/lavagon.png" LogicalName="Lavagon.logo.png" />
+    <EmbeddedResource Include="Resources/lavagon-menubar.png" LogicalName="Lavagon.menubar.png" />
   </ItemGroup>
 
   <ItemGroup>

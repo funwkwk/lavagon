@@ -97,6 +97,10 @@ namespace Lavagon.Core
         private static List<string> PackageNames(IEnumerable<string> tools) =>
             tools.Select(t => Current.Packages[t]).Where(p => p != Download).SelectMany(p => p.Split(' ')).ToList();
 
+        /// <summary>The package a tool comes from, in short: "mysql@8.4", "php-fpm"...</summary>
+        public static string PackageName(string tool) =>
+            Current?.Packages.TryGetValue(tool, out var names) != true ? "" : names == Download ? "GitHub" : names.Split(' ')[0];
+
         /// <summary>The command that Install() runs, to show before the user agrees.</summary>
         public static string Describe(IEnumerable<string> tools)
         {

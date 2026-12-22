@@ -14,6 +14,7 @@ namespace Lavagon.UI
         public static readonly IBrush ButtonFace = Brush("#FDFDFD");
         public static readonly IBrush ButtonBorder = Brush("#D0D0D0");
         public static readonly IBrush ButtonHover = Brush("#EAF4FF");
+        public static readonly IBrush CardBorder = Brush("#E4E4E6");
         public static readonly IBrush Green = Brush("#16963C");
         public static readonly IBrush Red = Brush("#E85656");
 
