@@ -92,10 +92,14 @@ namespace Lavagon.Core
             Directory.CreateDirectory(work);
             var fileName = Path.GetFileName(new Uri(url).AbsolutePath);
             if (string.IsNullOrEmpty(fileName) || !fileName.Contains(".")) fileName = "download.zip";
+#if NETFRAMEWORK
             var curl = Path.Combine(Environment.SystemDirectory, "curl.exe");
             var tar = Path.Combine(Environment.SystemDirectory, "tar.exe");
             var cmd = $"\"{curl}\" -L --fail -o \"{fileName}\" \"{url}\" && mkdir out && \"{tar}\" -xf \"{fileName}\" -C out";
             Env.RunVisible(cmd, work, $"Lavagon - downloading {fileName}");
+#else
+            Archives.DownloadAndExtract(url, Path.Combine(work, fileName), Path.Combine(work, "out"));
+#endif
 
             var outDir = Path.Combine(work, "out");
             if (!Directory.Exists(outDir) || !Directory.EnumerateFileSystemEntries(outDir).Any())
@@ -104,7 +108,11 @@ namespace Lavagon.Core
             // Archives usually contain a single top folder (e.g. "wordpress/").
             var entries = Directory.GetFileSystemEntries(outDir);
             var source = entries.Length == 1 && Directory.Exists(entries[0]) ? entries[0] : outDir;
+#if NETFRAMEWORK
             Directory.Move(source, target);
+#else
+            Archives.Move(source, target); // the document root can be on another disk
+#endif
             try { Directory.Delete(work, true); } catch { /* ignored */ }
         }
     }

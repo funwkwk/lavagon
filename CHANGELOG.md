@@ -5,6 +5,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+
+- Lavagon for macOS and Linux (`src/Lavagon.Desktop`, .NET 10 and Avalonia), sharing the portable Core files with the Windows app. Components come from Homebrew, apt, dnf or pacman; PHP runs through php-fpm for both Apache and Nginx. `build-desktop.ps1` makes the packages (`.app` in a tar.gz, tar.gz and .deb).
+- macOS and Linux: the Database button opens HeidiSQL, connected to Lavagon's database server. On Apple silicon with macOS 15 or newer Lavagon offers to download it; without HeidiSQL the button opens the database client in a terminal.
+- macOS: app icon on a white tile, a one-color menu bar icon that follows the menu bar, and an ad-hoc signature over the whole `Lavagon.app`.
+- macOS and Linux: macOS-style icons (Framework7 Icons, MIT) and a clearer panel for installing components.
+
+### Fixed
+
+- Start page: project links include the port when the web server does not use port 80.
+
 ## [1.3.0] - 2026-11-30
 
 ### Added

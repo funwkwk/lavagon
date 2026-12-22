@@ -29,6 +29,7 @@ Apache / Nginx · PHP 5.6 – 8.6 · MySQL / MariaDB · PostgreSQL · Redis · M
 - [Folder layout](#folder-layout)
 - [Configuration](#configuration)
 - [Building from source](#building-from-source)
+- [macOS and Linux](#macos-and-linux)
 - [Project structure](#project-structure)
 - [Branches](#branches)
 - [Contributing](#contributing)
@@ -179,6 +180,41 @@ powershell -ExecutionPolicy Bypass -File release.ps1 -Version 1.0.1           # 
 
 `release.ps1` bumps the version, builds `dist\Lavagon`, creates `Lavagon-Setup-v1.0.1.exe` and `Lavagon-v1.0.1-portable.zip` with SHA256 files, tags `v1.0.1`, pushes and creates the GitHub release. The workflows in `.github/workflows` do the same on GitHub's runners but only when started manually.
 
+## macOS and Linux
+
+`src/Lavagon.Desktop` is Lavagon for macOS 14+ and Linux (x64 and arm64), with the same window, menu and folder layout. **It is experimental: tested on Debian 13 (x64) and macOS 27 (Apple silicon), not yet on other Linux distributions.** What is different:
+
+| | macOS | Linux |
+| --- | --- | --- |
+| Components from | [Homebrew](https://brew.sh) | apt, dnf or pacman (Mailpit from its GitHub releases) |
+| Default folder | `~/lavagon` | `~/lavagon` |
+| Default web ports | 80 / 443 | 8080 / 8443 (Linux reserves ports below 1024 for root) |
+| MySQL | MySQL 8.4 | MariaDB |
+
+- Lavagon shows the install command and asks before it installs anything. On Debian and Ubuntu it switches off the system services of the packages it just installed (`systemctl disable --now`), because it runs its own instances as your user, with configuration in `etc/` and data in `data/`.
+- PHP runs through php-fpm for Apache and Nginx. Versions are the ones your package manager offers.
+- The Database button opens [HeidiSQL](https://www.heidisql.com), connected to Lavagon's database server. On Apple silicon with macOS 15 or newer Lavagon offers to download it into `bin/heidisql`; on Linux install its package yourself. Without HeidiSQL (there is no build for Intel Macs or macOS 14) the button opens the database client in a terminal.
+- New versions are announced, but you download and install them yourself.
+
+Install:
+
+- **macOS**: extract `Lavagon-vX.Y.Z-macos-arm64.tar.gz` (Apple silicon) or `-x64` (Intel) and move `Lavagon.app` to Applications. The app is not notarized by Apple; if macOS refuses to open it, run `xattr -dr com.apple.quarantine /Applications/Lavagon.app`.
+- **Debian / Ubuntu**: `sudo apt install ./lavagon_X.Y.Z_amd64.deb`
+- **Other Linux**: extract `Lavagon-vX.Y.Z-linux-x64.tar.gz` and run `lavagon/lavagon`.
+
+Run from source on macOS or Linux (needs the .NET SDK 10):
+
+```sh
+git checkout dev && git pull
+dotnet run --project src/Lavagon.Desktop
+```
+
+Build the packages (on Windows, macOS or Linux; needs the .NET SDK 10); they are written to `dist/desktop`. Build the macOS packages on a Mac: only macOS can sign `Lavagon.app`, and an unsigned download is reported as damaged. On macOS and Linux use PowerShell 7, `pwsh build-desktop.ps1`:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File build-desktop.ps1
+```
+
 ## Project structure
 
 ```text
@@ -193,6 +229,8 @@ src/Lavagon/
 ├─ UI/                   WinForms: MainForm, AppMenu, PreferencesForm, controls, glyphs, logo
 └─ Resources/            lavagon.png (master logo), lavagon.ico
 src/Lavagon.Setup/       installer (Lavagon-Setup.exe): embeds the portable folder, shortcuts, Settings > Apps entry, uninstaller
+src/Lavagon.Desktop/     macOS and Linux app (.NET 10, Avalonia); links the portable files of src/Lavagon/Core
+tools/Pack.cs            makes the .app, .tar.gz and .deb packages for build-desktop.ps1
 ```
 
 ## Branches
@@ -236,4 +274,4 @@ Lavagon is an independent project inspired by the workflow of tools like Laragon
 3. Klik **Start All**.
 4. Setiap folder di `www` otomatis menjadi `http://namafolder.test`.
 
-Mendukung PHP 5.6 sampai 8.6 secara berdampingan; ganti versi lewat *Menu > PHP > Version*. Build dari source dengan `build.ps1`, hasilnya ada di `dist\Lavagon`. Kontribusi sangat diterima — lihat [CONTRIBUTING.md](CONTRIBUTING.md).
+Mendukung PHP 5.6 sampai 8.6 secara berdampingan; ganti versi lewat *Menu > PHP > Version*. Build dari source dengan `build.ps1`, hasilnya ada di `dist\Lavagon`. Versi macOS dan Linux (baru) ada di `src/Lavagon.Desktop`, lihat [macOS and Linux](#macos-and-linux). Kontribusi sangat diterima — lihat [CONTRIBUTING.md](CONTRIBUTING.md).

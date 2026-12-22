@@ -1,0 +1,44 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Lavagon for macOS and Linux. Portable Core files are shared with the Windows app (src\Lavagon). -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <RuntimeIdentifiers>osx-arm64;osx-x64;linux-x64;linux-arm64</RuntimeIdentifiers>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <RootNamespace>Lavagon</RootNamespace>
+    <AssemblyName>lavagon</AssemblyName>
+    <!-- One version for all platforms: release.ps1 bumps it in the Windows project. -->
+    <WindowsProject>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)../Lavagon/Lavagon.csproj'))</WindowsProject>
+    <Version>$([System.Text.RegularExpressions.Regex]::Match($(WindowsProject), '(?&lt;=&lt;Version&gt;)[0-9.]+').Value)</Version>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <Product>Lavagon</Product>
+    <Company>Lavagon contributors</Company>
+    <Description>Lavagon - open source local development environment for macOS and Linux</Description>
+    <Copyright>Copyright (c) 2026 Lavagon contributors. MIT License.</Copyright>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <DebugType>embedded</DebugType>
+    <!-- codesign can only sign the .app in a way that survives packing when no loose .dll or .json files are in it (tools/Pack.cs). -->
+    <PublishSingleFile Condition="$(RuntimeIdentifier.StartsWith('osx-'))">true</PublishSingleFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="../Lavagon/Resources/lavagon.png" LogicalName="Lavagon.logo.png" />
+    <EmbeddedResource Include="Resources/lavagon-menubar.png" LogicalName="Lavagon.menubar.png" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="../Lavagon/Core/App.cs;../Lavagon/Core/AppPaths.cs;../Lavagon/Core/IniFile.cs;../Lavagon/Core/Log.cs;../Lavagon/Core/Net.cs;../Lavagon/Core/QuickApp.cs;../Lavagon/Core/Settings.cs;../Lavagon/Core/StartPage.cs;../Lavagon/Core/Templates.cs;../Lavagon/Core/Versions.cs;../Lavagon/Core/VirtualHosts.cs" LinkBase="Core/Shared" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="11.3.24" />
+    <PackageReference Include="Avalonia.Desktop" Version="11.3.24" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.24" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="11.3.24" />
+  </ItemGroup>
+
+</Project>
