@@ -44,6 +44,17 @@ namespace Lavagon.UI
             return result;
         }
 
+        /// <summary>The logo as a data: URI for generated web pages.</summary>
+        public static string PngDataUri(int size)
+        {
+            using (var bmp = Render(size))
+            using (var ms = new MemoryStream())
+            {
+                bmp.Save(ms, ImageFormat.Png);
+                return "data:image/png;base64," + Convert.ToBase64String(ms.ToArray());
+            }
+        }
+
         private static Bitmap Scale(Image src, int size)
         {
             var bmp = new Bitmap(size, size, PixelFormat.Format32bppArgb);

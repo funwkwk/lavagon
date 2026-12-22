@@ -1,5 +1,4 @@
 using System;
-using System.Drawing.Imaging;
 using System.IO;
 using System.Text;
 
@@ -47,30 +46,22 @@ namespace Lavagon.Core
             }
         }
 
-        private static string LogoDataUri()
-        {
-            using (var bmp = UI.Logo.Render(192))
-            using (var ms = new MemoryStream())
-            {
-                bmp.Save(ms, ImageFormat.Png);
-                return "data:image/png;base64," + Convert.ToBase64String(ms.ToArray());
-            }
-        }
-
         private static string Php(string s) => (s ?? "").Replace("\\", "\\\\").Replace("'", "\\'");
 
         private static string Build()
         {
             var st = App.Settings;
             int mailPort = App.Mailpit.HttpPort;
+            int webPort = App.Apache.Enabled && App.Apache.Installed ? App.Apache.HttpPort : App.Nginx.HttpPort;
             bool mailpit = App.Mailpit.Installed && App.Mailpit.Enabled;
             return Template
                 .Replace("%MARKER%", Marker)
                 .Replace("%VERSION%", Php(Program.Version))
                 .Replace("%FORMAT%", Php(st.HostnameFormat))
+                .Replace("%PORT%", webPort == 80 ? "" : ":" + webPort)
                 .Replace("%AUTOVHOSTS%", st.AutoVirtualHosts ? "true" : "false")
                 .Replace("%MAILPIT%", mailpit ? "'http://localhost:" + mailPort + "/'" : "null")
-                .Replace("%LOGO%", LogoDataUri())
+                .Replace("%LOGO%", UI.Logo.PngDataUri(192))
                 .Replace("\r\n", "\n").Replace("\n", "\r\n");
         }
 
@@ -78,6 +69,7 @@ namespace Lavagon.Core
 %MARKER%
 $lavagonVersion = '%VERSION%';
 $hostFormat = '%FORMAT%';
+$hostPort = '%PORT%';
 $autoVhosts = %AUTOVHOSTS%;
 $mailpitUrl = %MAILPIT%;
 
@@ -96,7 +88,7 @@ function lavagon_host($name, $format) {
 $projects = [];
 foreach (scandir(__DIR__) as $entry) {
     if ($entry[0] === '.' || !is_dir(__DIR__ . DIRECTORY_SEPARATOR . $entry)) continue;
-    $url = $autoVhosts ? 'http://' . lavagon_host($entry, $hostFormat) . '/' : '/' . rawurlencode($entry) . '/';
+    $url = $autoVhosts ? 'http://' . lavagon_host($entry, $hostFormat) . $hostPort . '/' : '/' . rawurlencode($entry) . '/';
     $wp = is_file(__DIR__ . DIRECTORY_SEPARATOR . $entry . DIRECTORY_SEPARATOR . 'wp-config.php');
     $projects[] = ['name' => $entry, 'url' => $url, 'wp' => $wp];
 }
@@ -160,7 +152,7 @@ $e = function ($s) { return htmlspecialchars($s, ENT_QUOTES, 'UTF-8'); };
       <?php endforeach; ?>
     </div>
     <?php else: ?>
-    <p class=""empty"">No projects yet. Create a folder in <?= $e(__DIR__) ?> and it shows up here<?= $autoVhosts ? ' as http://' . $e(lavagon_host('myapp', $hostFormat)) . '/' : '' ?>.</p>
+    <p class=""empty"">No projects yet. Create a folder in <?= $e(__DIR__) ?> and it shows up here<?= $autoVhosts ? ' as http://' . $e(lavagon_host('myapp', $hostFormat) . $hostPort) . '/' : '' ?>.</p>
     <?php endif; ?>
   </div>
 
