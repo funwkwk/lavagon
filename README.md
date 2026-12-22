@@ -198,9 +198,9 @@ powershell -ExecutionPolicy Bypass -File release.ps1 -Version 1.0.1           # 
 
 Install:
 
-- **macOS**: extract `Lavagon-vX.Y.Z-macos-arm64.tar.gz` (Apple silicon) or `-x64` (Intel) and move `Lavagon.app` to Applications. The app is not notarized by Apple; if macOS refuses to open it, run `xattr -dr com.apple.quarantine /Applications/Lavagon.app`.
+- **macOS**: open `Lavagon-vX.Y.Z-macos-arm64.dmg` (Apple silicon) or `-x64` (Intel) and drag Lavagon to Applications. The app is not notarized by Apple; if macOS refuses to open it, run `xattr -dr com.apple.quarantine /Applications/Lavagon.app`.
 - **Debian / Ubuntu**: `sudo apt install ./lavagon_X.Y.Z_amd64.deb`
-- **Other Linux**: extract `Lavagon-vX.Y.Z-linux-x64.tar.gz` and run `lavagon/lavagon`.
+- **Other Linux**: make `Lavagon-vX.Y.Z-linux-x64.AppImage` executable (`chmod +x`) and start it, or extract the `.tar.gz` and run `lavagon/lavagon`.
 
 Run from source on macOS or Linux (needs the .NET SDK 10):
 
@@ -209,7 +209,7 @@ git checkout dev && git pull
 dotnet run --project src/Lavagon.Desktop
 ```
 
-Build the packages (on Windows, macOS or Linux; needs the .NET SDK 10); they are written to `dist/desktop`. Build the macOS packages on a Mac: only macOS can sign `Lavagon.app`, and an unsigned download is reported as damaged. On macOS and Linux use PowerShell 7, `pwsh build-desktop.ps1`:
+Build the packages (on Windows, macOS or Linux; needs the .NET SDK 10); they are written to `dist/desktop`. Build the macOS packages on a Mac: only macOS can sign `Lavagon.app`, and an unsigned download is reported as damaged. On macOS and Linux use PowerShell 7, `pwsh build-desktop.ps1`. The .dmg is made on macOS only; the AppImage needs `mksquashfs` (package `squashfs-tools`, or `squashfs` in Homebrew) and downloads the official AppImage runtime:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File build-desktop.ps1

@@ -33,6 +33,7 @@ if (rid.StartsWith("osx-"))
             AddFolder(tar, app, "Lavagon.app/");
             AddFile(tar, "LICENSE", license);
         });
+        if (OperatingSystem.IsMacOS()) WriteDmg(temp.FullName);
     }
     finally { temp.Delete(true); }
 }
@@ -45,6 +46,7 @@ else
         AddFile(tar, "lavagon/LICENSE", license);
     });
     WriteDeb();
+    WriteAppImage();
 }
 
 // Ad-hoc signature over the whole bundle; without it macOS calls a downloaded app damaged. Only macOS has codesign.
@@ -57,9 +59,24 @@ void Sign(string app)
         Console.WriteLine($"Warning: {rid} is not signed, macOS will call the downloaded app damaged. Build it on a Mac for a valid signature.");
         return;
     }
-    using var p = Process.Start("/usr/bin/codesign", ["--force", "--deep", "--preserve-metadata=entitlements", "--sign", "-", app]);
+    Run("/usr/bin/codesign", "--force", "--deep", "--preserve-metadata=entitlements", "--sign", "-", app);
+}
+
+// A disk image with Lavagon.app next to a link to Applications, to drag it there. Only macOS has hdiutil.
+void WriteDmg(string folder)
+{
+    File.CreateSymbolicLink(Path.Combine(folder, "Applications"), "/Applications");
+    File.WriteAllBytes(Path.Combine(folder, "LICENSE.txt"), license);
+    var path = Path.Combine(outDir, $"Lavagon-v{version}-macos-{arch}.dmg");
+    Run("/usr/bin/hdiutil", "create", "-quiet", "-ov", "-volname", "Lavagon", "-srcfolder", folder, "-fs", "HFS+", "-format", "UDZO", path);
+    Finish(path);
+}
+
+void Run(string program, params string[] arguments)
+{
+    using var p = Process.Start(program, arguments);
     p.WaitForExit();
-    if (p.ExitCode != 0) throw new Exception($"codesign failed with exit code {p.ExitCode}");
+    if (p.ExitCode != 0) throw new Exception($"{Path.GetFileName(program)} failed with exit code {p.ExitCode}");
 }
 
 void WriteTarGz(string name, Action<TarWriter> fill)
@@ -139,6 +156,49 @@ byte[] Icns()
     BinaryPrimitives.WriteInt32BigEndian(data.AsSpan(12), 8 + icon.Length);
     icon.CopyTo(data, 16);
     return data;
+}
+
+// An AppImage is the official runtime (it mounts and starts the rest) followed by a squashfs file system.
+void WriteAppImage()
+{
+    var mksquashfs = (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator).Append("/opt/homebrew/bin")
+        .Select(d => Path.Combine(d, "mksquashfs")).FirstOrDefault(File.Exists);
+    if (mksquashfs == null || OperatingSystem.IsWindows())
+    {
+        Console.WriteLine($"Warning: no AppImage for {rid}, it needs mksquashfs (package squashfs-tools, or squashfs in Homebrew).");
+        return;
+    }
+    var (machine, hash) = arch == "x64"
+        ? ("x86_64", "2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d")
+        : ("aarch64", "00cbdfcf917cc6c0ff6d3347d59e0ca1f7f45a6df1a428a0d6d8a78664d87444");
+    using var http = new HttpClient();
+    var runtime = http.GetByteArrayAsync($"https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-{machine}").GetAwaiter().GetResult();
+    if (Convert.ToHexStringLower(SHA256.HashData(runtime)) != hash) throw new Exception($"The AppImage runtime for {machine} has a wrong SHA-256.");
+
+    var temp = Directory.CreateTempSubdirectory("lavagon-pack");
+    try
+    {
+        var root = Path.Combine(temp.FullName, "AppDir");
+        var program = Path.Combine(root, "opt/lavagon");
+        Directory.CreateDirectory(program);
+        foreach (var file in Directory.GetFiles(published)) File.Copy(file, Path.Combine(program, Path.GetFileName(file)));
+        foreach (var name in new[] { "lavagon", "createdump" }.Select(n => Path.Combine(program, n)).Where(File.Exists))
+            File.SetUnixFileMode(name, (UnixFileMode)0b111_101_101);
+        File.CreateSymbolicLink(Path.Combine(root, "AppRun"), "opt/lavagon/lavagon");
+        File.WriteAllText(Path.Combine(root, "lavagon.desktop"),
+            "[Desktop Entry]\nType=Application\nName=Lavagon\nComment=Local development environment for PHP\nExec=lavagon\nIcon=lavagon\nTerminal=false\nCategories=Development;WebDevelopment;\n");
+        File.WriteAllBytes(Path.Combine(root, "lavagon.png"), logo);
+        File.CreateSymbolicLink(Path.Combine(root, ".DirIcon"), "lavagon.png");
+        File.WriteAllBytes(Path.Combine(root, "LICENSE"), license);
+        var image = Path.Combine(temp.FullName, "image");
+        Run(mksquashfs, root, image, "-quiet", "-no-progress", "-all-root", "-no-xattrs", "-comp", "zstd");
+
+        var path = Path.Combine(outDir, $"Lavagon-v{version}-linux-{arch}.AppImage");
+        File.WriteAllBytes(path, [.. runtime, .. File.ReadAllBytes(image)]);
+        File.SetUnixFileMode(path, (UnixFileMode)0b111_101_101);
+        Finish(path);
+    }
+    finally { temp.Delete(true); }
 }
 
 void WriteDeb()

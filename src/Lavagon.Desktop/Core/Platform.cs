@@ -74,6 +74,16 @@ namespace Lavagon.Core
         public static int DefaultHttpsPort => FirstFreePort <= 443 ? 443 : 8443;
 
         /// <summary>The program to start Lavagon with (for autostart).</summary>
-        public static string Executable => Environment.ProcessPath;
+        public static string Executable
+        {
+            get
+            {
+                // An AppImage runs from a temporary mount (APPDIR); the file the user starts is APPIMAGE.
+                var image = Environment.GetEnvironmentVariable("APPIMAGE");
+                var mount = Environment.GetEnvironmentVariable("APPDIR");
+                bool inImage = IsLinux && !string.IsNullOrEmpty(image) && !string.IsNullOrEmpty(mount) && Environment.ProcessPath.StartsWith(mount.TrimEnd('/') + "/");
+                return inImage ? image : Environment.ProcessPath;
+            }
+        }
     }
 }
